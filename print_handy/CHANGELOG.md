@@ -7,6 +7,11 @@ release.
 
 <!-- releases -->
 
+## 2.3.9
+
+- Print Handy [2.3.9](https://github.com/catduckgnaf/print-handy/releases/tag/2.3.9): Print Handy 2.3.9
+- Image `ghcr.io/catduckgnaf/print-handy:2.3.9@sha256:13849e8f1fc1210710b33410834694ee32d8b58ae2d880d8f484acf5ec2d6e87`
+
 ## 2.3.8
 
 - Print Handy [2.3.8](https://github.com/catduckgnaf/print-handy/releases/tag/2.3.8): Print Handy 2.3.8
