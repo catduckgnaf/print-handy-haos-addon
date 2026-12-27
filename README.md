@@ -42,3 +42,4 @@ A packaging fix on the same Print Handy release gets a fourth version number (`2
 ## License
 
 AGPL-3.0-only, the same as Print Handy.
+<!-- rehearsal, never merged to main -->
