@@ -4,9 +4,12 @@ name: Upstream
 #   1. check  - is there a newer Print Handy release with a published image?
 #               If so, write the bump on a branch (upstream/<version>).
 #   2. build  - build, smoke-test and publish the app image from that branch.
-#   3. promote - only after the image is live, fast-forward main to the bump
-#               and cut a GitHub release, so Home Assistant never offers an
-#               update whose image cannot be pulled yet.
+#   3. propose - only after the image is live, open a pull request for the
+#               bump, so Home Assistant never offers an update whose image
+#               cannot be pulled yet. The Promote workflow merges it once it
+#               is approved and cuts the GitHub release.
+# While that pull request is open, later runs leave it alone. Closing it
+# unmerged holds the version back until this workflow is run by hand.
 # Print Handy's release workflow (post-release-surfaces) sends a
 # `print-handy-release` repository_dispatch when a release is published, for
 # an immediate run. The 30-minute schedule is the fallback (GitHub may defer
@@ -38,8 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     outputs:
-      changed: ${{ steps.bump.outputs.changed }}
+      changed: ${{ steps.push.outputs.changed }}
       version: ${{ steps.bump.outputs.version }}
       branch: ${{ steps.push.outputs.branch }}
     steps:
@@ -64,15 +68,27 @@ jobs:
         id: push
         if: steps.bump.outputs.changed == 'true'
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.bump.outputs.version }}
         run: |
           branch="upstream/${VERSION}"
+          # Pushing again would rebuild the image and dismiss the approval.
+          states="$(gh pr list --head "${branch}" --base main --state all \
+            --json state,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | .state')"
+          if grep -qx OPEN <<< "${states}"; then
+            echo "::notice::${VERSION} already has an open pull request"; exit 0
+          fi
+          if [[ -n "${states}" && "${GITHUB_EVENT_NAME}" != workflow_dispatch ]]; then
+            echo "::notice::${VERSION} was already merged or closed; run this workflow by hand to retry"; exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "${branch}"
           git commit -am "Print Handy ${VERSION}"
           git push --force origin "${branch}"
           echo "branch=${branch}" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build and publish
@@ -89,41 +105,26 @@ jobs:
       ref: ${{ needs.check.outputs.branch }}
     secrets: inherit
 
-  promote:
-    name: Promote to main
+  propose:
+    name: Propose to main
     needs: [check, build]
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
+      pull-requests: write
     steps:
       - name: Check out main
         uses: actions/checkout@v7.0.1
         with:
           ref: main
-          fetch-depth: 0
 
-      - name: Fast-forward main to the published bump
-        env:
-          BRANCH: ${{ needs.check.outputs.branch }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "${BRANCH}"
-          # Main may have moved while the image built; replay the bump on top.
-          git checkout --detach "origin/${BRANCH}"
-          git rebase origin/main || {
-            echo "::error::The version bump no longer applies cleanly to main"; exit 1; }
-          git push origin "HEAD:main"
-          git push origin --delete "${BRANCH}"
-
-      - name: Release
+      - name: Open the pull request and start its checks
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          gh release create "${VERSION}" --target main --title "Print Handy ${VERSION}" \
-            --notes "Runs [Print Handy ${VERSION}](https://github.com/catduckgnaf/print-handy/releases/tag/${VERSION}). Home Assistant offers the update in Settings > Apps." \
-            || echo "::warning::release ${VERSION} already exists"
+        run: scripts/promote.sh propose "${VERSION}"
 
   cleanup:
     name: Drop a bump that failed to publish

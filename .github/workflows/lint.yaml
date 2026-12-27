@@ -7,6 +7,7 @@ on:
     branches: [main]
   schedule:
     - cron: "0 4 * * *"
+  workflow_dispatch: # the Upstream workflow checks its version bumps this way
 
 permissions:
   contents: read
@@ -32,9 +33,35 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Shellcheck
-        run: shellcheck scripts/smoke.sh print_handy/rootfs/usr/local/bin/print-handy-app print_handy/rootfs/usr/local/bin/print-handy-app-health
+        run: shellcheck scripts/smoke.sh scripts/promote.sh scripts/report-checks.sh print_handy/rootfs/usr/local/bin/print-handy-app print_handy/rootfs/usr/local/bin/print-handy-app-health
 
       - name: Upstream tracker dry run
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/upstream.py --check
+
+  # A version bump's pull request is opened by the Upstream workflow, so its
+  # own runs wait for a manual approval; this dispatched run reports instead.
+  report:
+    name: Report to the pull request
+    needs: [app, scripts]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report the results as commit statuses
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP: ${{ needs.app.result }}
+          SCRIPTS: ${{ needs.scripts.result }}
+        run: |
+          scripts/report-checks.sh \
+            "Home Assistant app lint=${APP}" \
+            "Scripts=${SCRIPTS}"

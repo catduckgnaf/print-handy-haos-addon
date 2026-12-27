@@ -20,11 +20,11 @@ Docker Compose, Unraid and a plain Linux install are covered in the [Print Handy
 
 ## How updates work
 
-There is nothing to do by hand. Publishing a Print Handy release sends this repository a `print-handy-release` dispatch, which starts the **Upstream** workflow within seconds. The same workflow also runs on a 30-minute schedule as a fallback; GitHub may run that late:
+Updates are automatic apart from one approving review. Publishing a Print Handy release sends this repository a `print-handy-release` dispatch, which starts the **Upstream** workflow within seconds. The same workflow also runs on a 30-minute schedule as a fallback; GitHub may run that late:
 
 1. It pins the release's tag and multi-arch image digest in `print_handy/Dockerfile` and the matching `version` in `print_handy/config.yaml`, on a branch.
 2. It builds the app image for `amd64` and `aarch64` with Home Assistant's builder actions. It smoke-tests the result the way the Supervisor runs it (root-owned `/data` and `/config`, an `options.json`, a `/healthz` check, Print Handy running unprivileged), then publishes `ghcr.io/catduckgnaf/print-handy-haos-addon:<version>`.
-3. Only after the image is live does it fast-forward `main` and cut a release, so Home Assistant never offers an update it cannot pull.
+3. Only after the image is live does it open a pull request for the bump and start its checks, so Home Assistant never offers an update it cannot pull. `main` is protected: once the pull request is approved and its checks pass, the **Promote** workflow merges it and cuts a release. Closing it unmerged holds that version back until **Upstream** is run by hand.
 
 A packaging fix on the same Print Handy release gets a fourth version number (`2.3.2.1`) and is published by the **Builder** workflow when it merges to `main`. A version that is already published is never pushed again.
 
@@ -36,6 +36,8 @@ A packaging fix on the same Print Handy release gets a fourth version number (`2
 | `print_handy/Dockerfile` | A thin layer over `ghcr.io/catduckgnaf/print-handy` (pinned by tag and digest) |
 | `print_handy/rootfs/usr/local/bin/print-handy-app` | Entry script: prepares `/data` and `/config`, maps options, drops to `handy` |
 | `scripts/upstream.py` | Finds the newest Print Handy release and pins it |
+| `scripts/promote.sh` | Proposes a version bump to `main`, merges it once approved, cuts the release |
+| `scripts/report-checks.sh` | Reports a bump's lint and smoke results to its pull request |
 | `scripts/smoke.sh` | Starts the image like the Supervisor and checks it |
 
 ## License
