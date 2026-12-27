@@ -38,3 +38,26 @@ jobs:
       app: print_handy
       publish: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     secrets: inherit
+
+  # A version bump's pull request is opened by the Upstream workflow, so its
+  # own runs wait for a manual approval; this dispatched run reports instead.
+  report:
+    name: Report to the pull request
+    needs: build-app
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report the results as commit statuses
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD: ${{ needs.build-app.result }} # the smoke test and both image builds
+        run: |
+          scripts/report-checks.sh "Build print_handy / Smoke test (amd64)=${BUILD}"
