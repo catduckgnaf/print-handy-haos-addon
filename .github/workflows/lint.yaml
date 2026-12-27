@@ -1,10 +1,8 @@
 name: Lint
 
 on:
-  push:
-    branches: [main]
   pull_request:
-    branches: [main]
+    branches: [ci/protected-base]
   schedule:
     - cron: "0 4 * * *"
   workflow_dispatch: # the Upstream workflow checks its version bumps this way

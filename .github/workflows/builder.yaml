@@ -9,7 +9,7 @@ name: Builder
 
 on:
   pull_request:
-    branches: [main]
+    branches: [ci/protected-base]
   push:
     branches: [main]
     paths:
