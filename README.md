@@ -37,6 +37,7 @@ A packaging fix on the same Print Handy release gets a fourth version number (`2
 | `print_handy/rootfs/usr/local/bin/print-handy-app` | Entry script: prepares `/data` and `/config`, maps options, drops to `handy` |
 | `scripts/upstream.py` | Finds the newest Print Handy release and pins it |
 | `scripts/promote.sh` | Proposes a version bump to `main`, merges it once approved, cuts the release |
+| `scripts/report-checks.sh` | Reports a bump's lint and smoke results to its pull request |
 | `scripts/smoke.sh` | Starts the image like the Supervisor and checks it |
 
 ## License

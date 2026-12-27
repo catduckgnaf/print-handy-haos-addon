@@ -40,8 +40,8 @@ The Promote workflow merges this once it is approved and its checks pass, then c
     done <<< "${rows}"
 
     # Runs for a pull request opened with GITHUB_TOKEN wait for a manual
-    # approval. A dispatch does not, and reports the same check names on the
-    # same commit. Start it last so that it is the newest run on the commit.
+    # approval. A dispatch does not; it reports the required checks as commit
+    # statuses (report-checks.sh). Start it last so that it is the newest run.
     sleep "${DISPATCH_DELAY:-20}"
     gh workflow run lint.yaml --ref "${branch}"
     gh workflow run builder.yaml --ref "${branch}"
