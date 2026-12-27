@@ -1,6 +1,7 @@
 name: Builder
 
-# Pull requests: build and smoke-test, push nothing.
+# Pull requests, and dispatches on any branch but main (the Upstream workflow
+# checks its version bumps that way): build and smoke-test, push nothing.
 # Pushes to main: publish the app version in config.yaml if it is not
 # published yet (a hand-made packaging fix such as 2.3.2.1). Print Handy
 # releases are published by the Upstream workflow before its version bump
@@ -35,5 +36,5 @@ jobs:
     uses: ./.github/workflows/build-app.yaml
     with:
       app: print_handy
-      publish: ${{ github.event_name != 'pull_request' }}
+      publish: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     secrets: inherit
